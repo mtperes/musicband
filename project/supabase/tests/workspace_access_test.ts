@@ -151,6 +151,8 @@ Deno.test('viewer reads music without writes, usernames resolve privately and pa
     await db.query('insert into public.setlist_songs values ($1, $2, $3, 1)', [setlist, band, song]);
     await db.exec(await Deno.readTextFile(new URL('../migrations/202611190001_rhythm_presets.sql', import.meta.url)));
     await db.query("update public.songs set rhythm = 'Samba' where id = $1", [song]);
+    await db.exec(await Deno.readTextFile(new URL('../migrations/202612020001_song_authoring.sql', import.meta.url)));
+    await db.exec(await Deno.readTextFile(new URL('../migrations/202612020002_song_editing_identity.sql', import.meta.url)));
     const pattern = JSON.stringify({ pulse: [true, true, true, true], kick: [false, false, false, false], snare: [false, false, false, false], hat: [false, false, false, false] });
     await db.exec('set role authenticated');
     await db.query("select set_config('request.jwt.claim.sub', $1, false)", [admin]);
@@ -174,6 +176,9 @@ Deno.test('viewer reads music without writes, usernames resolve privately and pa
     await denied("insert into public.rhythm_presets (band_id, rhythm, bpm, beats, subdivision, volume, kit, drums, pattern) values ($1, 'Samba', 120, 4, 1, 0.5, 'wood', false, $2)", [band, pattern]);
     await denied('select public.resolve_workspace_login($1)', ['reader.one']);
     await denied('select public.save_setlist($1, $2, $3, $4)', [band, setlist, 'Forbidden', [song]]);
+    await denied('insert into public.songs (band_id, title) values ($1, $2)', [band, 'Viewer added song']);
+    if ((await db.query("update public.songs set title = 'Viewer edit' returning id")).rows.length) throw new Error('Viewer edited a song');
+    if ((await db.query<{ name: string }>('select public.current_workspace_username() as name')).rows[0].name !== 'reader.one') throw new Error('Current username ignored profile alias');
     await denied('select public.provision_workspace_member($1, $2, $3, $4)', [band, newMember, admin, ['admin']]);
     await denied('select public.set_workspace_member_roles($1, $2, $3, $4)', [band, viewer, admin, ['admin']]);
     await denied('select public.update_workspace_member_roles($1, $2, $3)', [band, viewer, ['admin']]);
@@ -187,6 +192,12 @@ Deno.test('viewer reads music without writes, usernames resolve privately and pa
     await db.query('update public.band_members set roles = $1 where band_id = $2 and user_id = $3', [['viewer', 'musician'], band, viewer]);
     await db.exec('set role authenticated');
     if (!(await db.query<{ allowed: boolean }>('select public.can_edit_music($1) as allowed', [band])).rows[0].allowed) throw new Error('Additive musician role lost editing access');
+    const added = await db.query<{ updated_by: string; updated_by_name: string; updated_at: string | null }>('insert into public.songs (band_id, title, rhythm) values ($1, $2, $3) returning updated_by, updated_by_name, updated_at', [band, 'Musician song', 'Frevo']);
+    if (added.rows[0]?.updated_by !== viewer || added.rows[0].updated_by_name !== 'Reader' || !added.rows[0].updated_at) throw new Error('Song author was not stamped');
+    await denied('insert into public.songs (band_id, title, updated_by_name) values ($1, $2, $3)', [band, 'Spoofed author', 'Someone else']);
+    const edited = await db.query<{ key_c: string; updated_by: string }>("update public.songs set key_c = 'Dm' where title = 'Musician song' returning key_c, updated_by");
+    if (edited.rows[0]?.key_c !== 'Dm' || edited.rows[0].updated_by !== viewer) throw new Error('Musician could not edit a song');
+    await denied("update public.songs set updated_by_name = 'Someone else' where title = 'Musician song'");
     const updatedRhythms = await db.query<{ bpm: number }>("insert into public.rhythm_presets (band_id, rhythm, bpm, beats, subdivision, volume, kit, drums, pattern) values ($1, 'Samba', 128, 4, 1, 0.5, 'wood', false, $2) on conflict (band_id, rhythm) do update set bpm = excluded.bpm returning bpm", [band, pattern]);
     if (updatedRhythms.rows[0]?.bpm !== 128) throw new Error('Musician could not consolidate rhythm configuration');
     await denied('update public.rhythm_presets set bpm = 300');

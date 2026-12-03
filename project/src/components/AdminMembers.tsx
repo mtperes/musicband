@@ -71,7 +71,7 @@ async function memberRequest(body: MemberCommand) {
 }
 
 export default function AdminMembers() {
-  const { memberships, session } = useWorkspaceAuth();
+  const { memberships, session, refreshIdentity } = useWorkspaceAuth();
   const bands = memberships.filter((member) => member.roles.some((role) => ['owner', 'admin'].includes(role)));
   const [chosenBand, setChosenBand] = useState('');
   const bandId = bands.find((member) => member.band_id === chosenBand)?.band_id ?? bands[0]?.band_id ?? '';
@@ -148,6 +148,7 @@ export default function AdminMembers() {
       }
       closeForm();
       setRevision((value) => value + 1);
+      refreshIdentity();
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Não foi possível guardar o membro.'); }
     finally { setBusy(false); }
   }

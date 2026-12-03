@@ -1,14 +1,54 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, Check, FileMusic, ListMusic, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowDown, ArrowUp, Check, ListMusic, Lock, LockOpen, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react';
 import { supabase } from '../utils/supabase';
 import type { MusicSheet } from '../utils/musicPerformance';
 
-export type RepertoireSong = { id: string; rhythm: string; title: string; artist: string; key_c: string; key_eb: string; video_url: string; audio_url: string; song_parts: { instrument: string; url: string }[] };
+export type RepertoireSong = { id: string; rhythm: string; title: string; artist: string; key_c: string; key_eb: string; video_url: string; audio_url: string; sort_order?: number; created_at?: string; updated_at?: string | null; updated_by_name?: string; song_parts: { instrument: string; url: string; tone?: string }[] };
 type Setlist = { id: string; title: string; setlist_songs: { song_id: string; position: number }[] };
 type Draft = { id: string | null; title: string; songIds: string[] };
 const control = 'min-h-11 rounded border border-[#bdcfca] bg-white px-3 py-2 text-sm text-[#182628] disabled:opacity-50';
 const command = `${control} inline-flex items-center justify-center gap-2 hover:bg-[#e6efec]`;
 const PerformanceReader = lazy(() => import('./PerformanceReader'));
+
+function LockedSetlist({ title, titles, onUnlock }: { title: string; titles: string[]; onUnlock: () => void }) {
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = frame.current;
+    let wakeLock: WakeLockSentinel | null = null;
+    let active = true;
+    const keepAwake = async () => {
+      if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+      try {
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (active) wakeLock = sentinel; else void sentinel.release();
+      } catch { /* Wake Lock is optional; the list stays on screen regardless. */ }
+    };
+    const onVisibility = () => void keepAwake();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    element?.focus();
+    void element?.requestFullscreen?.().catch(() => undefined);
+    void keepAwake();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      void wakeLock?.release().catch(() => undefined);
+      document.body.style.overflow = overflow;
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
+  const fontSize = `clamp(1.1rem, ${Math.min(6, 160 / Math.max(titles.length, 1)).toFixed(2)}vh, 3rem)`;
+  return <div ref={frame} role="dialog" aria-modal="true" aria-label={`Setlist fixa: ${title}`} tabIndex={-1} className="fixed inset-0 z-[100] flex flex-col bg-[#101a1b] text-white outline-none">
+    <div className="flex items-center justify-between gap-4 border-b border-white/15 px-4 py-3 sm:px-8">
+      <div className="min-w-0"><h2 className="break-words text-lg font-semibold sm:text-xl">{title}</h2><p className="text-sm text-white/60">{titles.length} músicas</p></div>
+      <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded border border-white/30 px-3 py-2 text-sm hover:bg-white/10" title="Desbloquear setlist" aria-label="Desbloquear setlist" onClick={onUnlock}><LockOpen size={18} /> Desbloquear</button>
+    </div>
+    <ol className="flex-1 gap-12 overflow-y-auto px-4 py-4 sm:columns-2 sm:px-8 xl:columns-3" style={{ fontSize }}>
+      {titles.map((name, index) => <li key={`${name}-${index}`} className="flex break-inside-avoid gap-3 py-[0.2em] font-semibold leading-tight"><span className="w-[1.8em] shrink-0 text-right tabular-nums text-[#7fc8bd]">{index + 1}.</span><span className="min-w-0 break-words">{name}</span></li>)}
+    </ol>
+  </div>;
+}
 
 export default function Setlists({ bandId, songs, sheets, songsLoading, canEdit }: { bandId: string; songs: RepertoireSong[]; sheets: MusicSheet[]; songsLoading: boolean; canEdit: boolean }) {
   const [setlists, setSetlists] = useState<Setlist[]>([]);
@@ -22,6 +62,7 @@ export default function Setlists({ bandId, songs, sheets, songsLoading, canEdit 
   const [pendingDelete, setPendingDelete] = useState(false);
   const [reload, setReload] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [locked, setLocked] = useState(false);
   const selected = setlists.find((setlist) => setlist.id === selectedId) ?? setlists[0];
   const songMap = new Map(songs.map((song) => [song.id, song]));
   const entries = selected ? [...selected.setlist_songs].sort((first, second) => first.position - second.position) : [];
@@ -131,14 +172,11 @@ export default function Setlists({ bandId, songs, sheets, songsLoading, canEdit 
           <button type="button" className={`${command} font-medium`} disabled={!entries.length} onClick={() => setPlaying(true)}><Play size={18} /> Tocar setlist</button>
         </div>
         {pendingDelete && <div role="alert" className="mt-4 border-l-4 border-red-600 bg-white p-4"><p className="break-words">Eliminar "{selected.title}"? As músicas permanecem no repertório.</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={command} disabled={busy} onClick={() => void remove()}><Trash2 size={18} /> Eliminar</button><button type="button" className={command} disabled={busy} onClick={() => setPendingDelete(false)}>Cancelar</button></div></div>}
-        <div className="mt-6 border-b border-[#bdcfca] pb-3"><h3 className="break-words text-xl font-semibold">{selected.title}</h3><p className="mt-1 text-sm text-[#52625f]">{entries.length} músicas</p></div>
+        <div className="mt-6 flex items-end justify-between gap-3 border-b border-[#bdcfca] pb-3"><div className="min-w-0"><h3 className="break-words text-xl font-semibold">{selected.title}</h3><p className="mt-1 text-sm text-[#52625f]">{entries.length} músicas</p></div><button type="button" className={`${command} shrink-0`} title="Fixar setlist no ecrã" aria-label="Fixar setlist no ecrã" disabled={!entries.length} onClick={() => setLocked(true)}><Lock size={18} /></button></div>
         {!entries.length && <p className="py-8 text-[#52625f]">Esta setlist não tem músicas.</p>}
-        <ol className="divide-y divide-[#d6dfdc]">{entries.map((entry) => {
-          const song = songMap.get(entry.song_id);
-          const parts = song?.song_parts.filter((part) => !instrument || part.instrument === instrument) ?? [];
-          return <li key={entry.position} className="flex gap-3 py-4 sm:gap-4"><span className="w-7 shrink-0 pt-1 text-right text-lg tabular-nums text-[#52625f]">{entry.position}.</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h4 className="min-w-0 break-words font-semibold">{song?.title ?? 'Música indisponível'}</h4>{song && <span className="text-sm text-[#52625f]">{[song.key_c, song.key_eb].filter(Boolean).join(' / ')}</span>}</div>{song && <p className="mt-1 break-words text-sm text-[#52625f]">{[song.artist, song.rhythm].filter(Boolean).join(' · ')}</p>}<div className="mt-3 flex flex-wrap gap-2">{parts.map((part) => <a key={part.instrument} className={command} href={part.url} target="_blank" rel="noopener noreferrer" aria-label={`${song?.title}: ${part.instrument}`}><FileMusic size={18} />{part.instrument}</a>)}{!parts.length && <span className="py-2 text-sm text-[#52625f]">{instrument ? `Sem partitura para ${instrument}.` : 'Sem partituras.'}</span>}</div>{song && (song.video_url || song.audio_url) && <div className="mt-2 flex flex-wrap gap-x-4 text-sm">{song.video_url && <a className="inline-flex min-h-11 items-center underline" href={song.video_url} target="_blank" rel="noopener noreferrer">Vídeo</a>}{song.audio_url && <a className="inline-flex min-h-11 items-center underline" href={song.audio_url} target="_blank" rel="noopener noreferrer">Spotify</a>}</div>}</div></li>;
-        })}</ol>
+        <ol className="divide-y divide-[#d6dfdc]">{entries.map((entry) => <li key={entry.position} className="flex gap-3 py-2.5 sm:gap-4"><span className="w-7 shrink-0 text-right tabular-nums text-[#52625f]">{entry.position}.</span><span className="min-w-0 flex-1 break-words font-medium">{songMap.get(entry.song_id)?.title ?? 'Música indisponível'}</span></li>)}</ol>
       </>}
+      {locked && selected && <LockedSetlist title={selected.title} titles={entries.map((entry) => songMap.get(entry.song_id)?.title ?? 'Música indisponível')} onUnlock={() => setLocked(false)} />}
       {playing && selected && <Suspense fallback={<p role="status" className="py-4">A abrir modo de palco...</p>}><PerformanceReader bandId={bandId} setlistId={selected.id} title={selected.title} entries={entries.map((entry) => ({ songId: entry.song_id, position: entry.position, title: songMap.get(entry.song_id)?.title ?? 'Música indisponível' }))} songs={songs} sheets={sheets} instruments={instruments} initialInstrument={instrument} onClose={() => setPlaying(false)} /></Suspense>}
     </section>
   );

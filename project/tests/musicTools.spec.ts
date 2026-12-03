@@ -9,6 +9,7 @@ async function openTools(page: Page, role = 'musician', active = true) {
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
         getSession: async () => ({ data: { session: ${role === 'guest' ? 'null' : "{ user: { id: 'member', email: 'member@example.com' } }"} } }),
       },
+      async rpc() { return { data: null, error: null }; },
       from(table) {
         let pending;
         const query = { select() { return query; }, eq() { return query; }, order() { return query; }, range() { return query; },

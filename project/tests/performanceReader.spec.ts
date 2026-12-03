@@ -46,6 +46,7 @@ globalThis.__stageTest = { downloads: [], fail: false, uploaded: null };
 const blob = new Blob([Uint8Array.from(atob('${pdf.toString('base64')}'), character => character.charCodeAt(0))], { type: 'application/pdf' });
 export const supabase = {
   auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }), getSession: async () => ({ data: { session } }) },
+  async rpc(name) { return { data: name === 'current_workspace_username' ? 'renamed.tester' : null, error: null }; },
   storage: { from() { return {
     async download(path) { globalThis.__stageTest.downloads.push(path); return globalThis.__stageTest.fail ? { data: null, error: { message: 'Simulated network failure' } } : { data: blob, error: null }; },
     async upload() { return { error: null }; },
@@ -89,6 +90,40 @@ test('viewer reads every music tab without member administration or editing cont
   await page.getByRole('button', { name: 'Setlists', exact: true }).click();
   await page.getByRole('button', { name: 'Tocar setlist', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('setlist is a plain title list that locks on screen, repertoire shows colored parts and add form', async ({ page }) => {
+  const setlist = page.locator('#music-setlists');
+  await expect(setlist.getByText('Anunciacao', { exact: true })).toBeVisible();
+  await expect(setlist.getByRole('link')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fixar setlist no ecrã', exact: true }).click();
+  const locked = page.getByRole('dialog', { name: /^Setlist fixa:/ });
+  await expect(locked).toBeVisible();
+  await expect(locked.getByRole('listitem')).toHaveText(['1.Emorio', '2.Anunciacao', '3.Sem PDF']);
+  await page.keyboard.press('Escape');
+  await expect(locked).toBeVisible();
+  await locked.getByRole('button', { name: 'Desbloquear setlist', exact: true }).click();
+  await expect(locked).toHaveCount(0);
+  await page.getByRole('button', { name: 'Repertório', exact: true }).click();
+  await expect(page.getByText('renamed.tester', { exact: true })).toBeVisible();
+  const alto = page.getByRole('button', { name: 'Abrir PDF Sax Alto de Emorio', exact: true });
+  await expect(alto).toHaveCSS('border-top-width', '0px');
+  await expect(alto.locator('svg')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Trompete' }).first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Importação inicial' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Editar Emorio', exact: true }).click();
+  const editForm = page.getByRole('form', { name: 'Editar música' });
+  await expect(editForm.getByLabel('Título')).toHaveValue('Emorio');
+  await expect(editForm.getByLabel('Carregar PDF de Sax Alto')).toHaveCount(0);
+  await expect(editForm.getByLabel('Link do PDF de Trompete')).toHaveValue('https://example.com/source');
+  await editForm.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await page.getByRole('button', { name: 'Adicionar música', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Adicionar música' });
+  await expect(form.getByLabel('Ritmo (escolha ou escreva)')).toHaveAttribute('list', 'song-rhythms');
+  await expect(page.locator('#song-rhythms option')).toHaveCount(1);
+  await expect(form.getByLabel('Tom Trombone')).toHaveAttribute('maxlength', '2');
+  await form.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(form).toHaveCount(0);
 });
 
 test('stage reader renders scores, navigates, resumes and recovers', async ({ page }, testInfo) => {

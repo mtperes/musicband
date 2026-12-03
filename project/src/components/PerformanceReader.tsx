@@ -136,7 +136,7 @@ export default function PerformanceReader({ bandId, setlistId, title, entries, s
   const sheet = entry ? findSongSheet(sheets, bandId, entry.songId, progress.instrument) : undefined;
   const next = entries[index + 1];
   const nextSheet = next ? findSongSheet(sheets, bandId, next.songId, progress.instrument) : undefined;
-  const source = song?.song_parts.find((part) => part.instrument.trim().toLocaleLowerCase() === progress.instrument.trim().toLocaleLowerCase());
+  const source = song?.song_parts.find((part) => part.url && part.instrument.trim().toLocaleLowerCase() === progress.instrument.trim().toLocaleLowerCase());
   const drivePreview = googleDrivePreviewUrl(source?.url);
   const sourceLabel = sheet ? 'PDF' : drivePreview ? 'Google Drive' : source ? 'Link externo' : null;
 
