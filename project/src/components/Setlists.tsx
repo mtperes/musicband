@@ -1,17 +1,57 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Check, ListMusic, Lock, LockOpen, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react';
 import { supabase } from '../utils/supabase';
 import type { MusicSheet } from '../utils/musicPerformance';
 
 export type RepertoireSong = { id: string; rhythm: string; title: string; artist: string; key_c: string; key_eb: string; video_url: string; audio_url: string; sort_order?: number; created_at?: string; updated_at?: string | null; updated_by_name?: string; song_parts: { instrument: string; url: string; tone?: string }[] };
-type Setlist = { id: string; title: string; setlist_songs: { song_id: string; position: number }[] };
+type Setlist = { id: string; title: string; created_at: string; setlist_songs: { song_id: string; position: number }[] };
 type Draft = { id: string | null; title: string; songIds: string[] };
 const control = 'min-h-11 rounded border border-[#bdcfca] bg-white px-3 py-2 text-sm text-[#182628] disabled:opacity-50';
 const command = `${control} inline-flex items-center justify-center gap-2 hover:bg-[#e6efec]`;
 const PerformanceReader = lazy(() => import('./PerformanceReader'));
+const dateFormat = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium' });
+const songCount = (count: number) => `${count} ${count === 1 ? 'música' : 'músicas'}`;
 
 function LockedSetlist({ title, titles, onUnlock }: { title: string; titles: string[]; onUnlock: () => void }) {
   const frame = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    // Pick the column count and largest font size that show every title without scrolling.
+    const fit = () => {
+      element.style.overflowY = 'hidden';
+      const fits = (columns: number, size: number) => {
+        element.style.columnCount = String(columns);
+        element.style.fontSize = `${size}px`;
+        return element.scrollHeight <= element.clientHeight + 1 && element.scrollWidth <= element.clientWidth + 1;
+      };
+      const maxColumns = Math.max(1, Math.min(3, Math.floor(element.clientWidth / 260)));
+      let best = { columns: 1, size: 0 };
+      for (let columns = 1; columns <= maxColumns; columns += 1) {
+        let low = 12;
+        let high = 72;
+        if (!fits(columns, low)) continue;
+        while (high - low > 0.5) {
+          const middle = (low + high) / 2;
+          if (fits(columns, middle)) low = middle; else high = middle;
+        }
+        if (low > best.size) best = { columns, size: low };
+      }
+      if (best.size) {
+        element.style.columnCount = String(best.columns);
+        element.style.fontSize = `${Math.floor(best.size)}px`;
+      } else {
+        element.style.columnCount = '1';
+        element.style.fontSize = '12px';
+        element.style.overflowY = 'auto';
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [titles]);
   useEffect(() => {
     const element = frame.current;
     let wakeLock: WakeLockSentinel | null = null;
@@ -38,14 +78,13 @@ function LockedSetlist({ title, titles, onUnlock }: { title: string; titles: str
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     };
   }, []);
-  const fontSize = `clamp(1.1rem, ${Math.min(6, 160 / Math.max(titles.length, 1)).toFixed(2)}vh, 3rem)`;
   return <div ref={frame} role="dialog" aria-modal="true" aria-label={`Setlist fixa: ${title}`} tabIndex={-1} className="fixed inset-0 z-[100] flex flex-col bg-[#101a1b] text-white outline-none">
-    <div className="flex items-center justify-between gap-4 border-b border-white/15 px-4 py-3 sm:px-8">
-      <div className="min-w-0"><h2 className="break-words text-lg font-semibold sm:text-xl">{title}</h2><p className="text-sm text-white/60">{titles.length} músicas</p></div>
-      <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded border border-white/30 px-3 py-2 text-sm hover:bg-white/10" title="Desbloquear setlist" aria-label="Desbloquear setlist" onClick={onUnlock}><LockOpen size={18} /> Desbloquear</button>
+    <div className="flex shrink-0 items-center justify-between gap-4 border-b border-white/15 px-4 py-2 sm:px-8 sm:py-3">
+      <div className="min-w-0"><h2 className="truncate text-base font-semibold sm:text-xl">{title}</h2><p className="text-xs text-white/60 sm:text-sm">{songCount(titles.length)}</p></div>
+      <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded border border-white/40 px-3 py-2 text-sm text-white hover:bg-white/10" style={{ background: 'transparent', color: 'white' }} title="Desbloquear setlist" aria-label="Desbloquear setlist" onClick={onUnlock}><LockOpen size={18} /> Desbloquear</button>
     </div>
-    <ol className="flex-1 gap-12 overflow-y-auto px-4 py-4 sm:columns-2 sm:px-8 xl:columns-3" style={{ fontSize }}>
-      {titles.map((name, index) => <li key={`${name}-${index}`} className="flex break-inside-avoid gap-3 py-[0.2em] font-semibold leading-tight"><span className="w-[1.8em] shrink-0 text-right tabular-nums text-[#7fc8bd]">{index + 1}.</span><span className="min-w-0 break-words">{name}</span></li>)}
+    <ol ref={list} className="min-h-0 flex-1 gap-10 px-4 py-3 sm:px-8">
+      {titles.map((name, index) => <li key={`${name}-${index}`} className="flex break-inside-avoid gap-3 py-[0.15em] font-semibold leading-tight"><span className="w-[1.8em] shrink-0 text-right tabular-nums text-white/50">{index + 1}.</span><span className="min-w-0 break-words">{name}</span></li>)}
     </ol>
   </div>;
 }
@@ -74,7 +113,7 @@ export default function Setlists({ bandId, songs, sheets, songsLoading, canEdit 
     if (!supabase) return;
     setLoading(true);
     setError('');
-    void supabase.from('setlists').select('id, title, setlist_songs(song_id, position)').eq('band_id', bandId).order('created_at').then(({ data, error: loadError }) => {
+    void supabase.from('setlists').select('id, title, created_at, setlist_songs(song_id, position)').eq('band_id', bandId).order('created_at', { ascending: false }).then(({ data, error: loadError }) => {
       if (!active) return;
       if (loadError) setError(`Não foi possível carregar as setlists: ${loadError.message}`);
       else setSetlists((data ?? []) as Setlist[]);
@@ -163,19 +202,29 @@ export default function Setlists({ bandId, songs, sheets, songsLoading, canEdit 
             <div className="mt-5 flex flex-wrap gap-2"><button type="submit" className={`${command} font-medium`} disabled={busy || !draft.title.trim() || !draft.songIds.length}><Check size={18} />{busy ? 'A guardar...' : 'Guardar setlist'}</button><button type="button" className={command} onClick={() => setDraft(null)}><X size={18} /> Cancelar</button></div>
           </fieldset>
         </form>
-      ) : !selected ? <p className="py-8 text-[#52625f]">Ainda não há setlists.</p> : <>
-        <div className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="flex min-w-0 flex-1 basis-full flex-col gap-1 text-sm sm:basis-72">Setlist<select className={`${control} w-full min-w-0`} value={selected.id} disabled={busy} onChange={(event) => { setSelectedId(event.target.value); setPendingDelete(false); }}>{setlists.map((setlist) => <option key={setlist.id} value={setlist.id}>{setlist.title}</option>)}</select></label>
+      ) : !selected ? <p className="py-8 text-[#52625f]">Ainda não há setlists.</p> : <div className="mt-4 grid min-w-0 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <ul aria-label="Setlists (mais recentes primeiro)" className="flex max-h-[60vh] min-w-0 flex-col gap-2 overflow-y-auto pr-1">
+          {setlists.map((setlist) => {
+            const current = setlist.id === selected.id;
+            return <li key={setlist.id}><button type="button" aria-current={current ? 'true' : undefined} disabled={busy} className={`flex min-h-14 w-full items-center justify-between gap-3 rounded border px-3 py-2.5 text-left hover:border-[#182628] disabled:opacity-50 ${current ? 'border-[#182628] shadow-sm' : 'border-[#d6dfdc]'}`} style={{ background: current ? '#f1f3f3' : 'white' }} onClick={() => { setSelectedId(setlist.id); setPendingDelete(false); }}>
+              <span className="min-w-0"><span className={`block break-words ${current ? 'font-semibold' : 'font-medium'}`}>{setlist.title}</span>{setlist.created_at && <time dateTime={setlist.created_at} className="block text-xs text-[#52625f]">{dateFormat.format(new Date(setlist.created_at))}</time>}</span>
+              <span className="shrink-0 rounded-full bg-[#eceeee] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#52625f]">{songCount(setlist.setlist_songs.length)}</span>
+            </button></li>;
+          })}
+        </ul>
+        <div className="min-w-0">
+        <div className="flex flex-wrap items-end gap-3">
           <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm sm:max-w-52">Instrumento<select className={`${control} w-full`} value={instrument} onChange={(event) => setInstrument(event.target.value)}><option value="">Todos</option>{instruments.map((name) => <option key={name}>{name}</option>)}</select></label>
           {canEdit && <button type="button" className={command} title="Editar setlist" aria-label="Editar setlist" disabled={busy} onClick={editSetlist}><Pencil size={18} /></button>}
           {canEdit && <button type="button" className={command} title="Eliminar setlist" aria-label="Eliminar setlist" disabled={busy} onClick={() => setPendingDelete(true)}><Trash2 size={18} /></button>}
           <button type="button" className={`${command} font-medium`} disabled={!entries.length} onClick={() => setPlaying(true)}><Play size={18} /> Tocar setlist</button>
         </div>
         {pendingDelete && <div role="alert" className="mt-4 border-l-4 border-red-600 bg-white p-4"><p className="break-words">Eliminar "{selected.title}"? As músicas permanecem no repertório.</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={command} disabled={busy} onClick={() => void remove()}><Trash2 size={18} /> Eliminar</button><button type="button" className={command} disabled={busy} onClick={() => setPendingDelete(false)}>Cancelar</button></div></div>}
-        <div className="mt-6 flex items-end justify-between gap-3 border-b border-[#bdcfca] pb-3"><div className="min-w-0"><h3 className="break-words text-xl font-semibold">{selected.title}</h3><p className="mt-1 text-sm text-[#52625f]">{entries.length} músicas</p></div><button type="button" className={`${command} shrink-0`} title="Fixar setlist no ecrã" aria-label="Fixar setlist no ecrã" disabled={!entries.length} onClick={() => setLocked(true)}><Lock size={18} /></button></div>
+        <div className="mt-6 flex items-end justify-between gap-3 border-b border-[#bdcfca] pb-3"><div className="min-w-0"><h3 className="break-words text-xl font-semibold">{selected.title}</h3><p className="mt-1 text-sm text-[#52625f]">{songCount(entries.length)}</p></div><button type="button" className={`${command} shrink-0`} title="Fixar setlist no ecrã" aria-label="Fixar setlist no ecrã" disabled={!entries.length} onClick={() => setLocked(true)}><Lock size={18} /></button></div>
         {!entries.length && <p className="py-8 text-[#52625f]">Esta setlist não tem músicas.</p>}
         <ol className="divide-y divide-[#d6dfdc]">{entries.map((entry) => <li key={entry.position} className="flex gap-3 py-2.5 sm:gap-4"><span className="w-7 shrink-0 text-right tabular-nums text-[#52625f]">{entry.position}.</span><span className="min-w-0 flex-1 break-words font-medium">{songMap.get(entry.song_id)?.title ?? 'Música indisponível'}</span></li>)}</ol>
-      </>}
+        </div>
+      </div>}
       {locked && selected && <LockedSetlist title={selected.title} titles={entries.map((entry) => songMap.get(entry.song_id)?.title ?? 'Música indisponível')} onUnlock={() => setLocked(false)} />}
       {playing && selected && <Suspense fallback={<p role="status" className="py-4">A abrir modo de palco...</p>}><PerformanceReader bandId={bandId} setlistId={selected.id} title={selected.title} entries={entries.map((entry) => ({ songId: entry.song_id, position: entry.position, title: songMap.get(entry.song_id)?.title ?? 'Música indisponível' }))} songs={songs} sheets={sheets} instruments={instruments} initialInstrument={instrument} onClose={() => setPlaying(false)} /></Suspense>}
     </section>

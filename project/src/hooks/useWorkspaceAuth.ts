@@ -10,6 +10,7 @@ export type WorkspaceAuthState = {
   error: string;
   reload: () => void;
   refreshIdentity: () => void;
+  displayName?: string;
 };
 
 export const WorkspaceAuthContext = createContext<WorkspaceAuthState | null>(null);

@@ -27,6 +27,9 @@ const ToolsPortal = lazy(() =>
   import('./components/WorkspacePortals').then(({ ToolsPortal }) => ({ default: ToolsPortal })),
 );
 const VideoGallery = lazy(() => import('./components/VideoGallery'));
+const TeoriaPortal = lazy(() =>
+  import('./components/WorkspacePortals').then(({ TeoriaPortal }) => ({ default: TeoriaPortal })),
+);
 
 function App() {
   return (
@@ -38,6 +41,7 @@ function App() {
         <Route path="/admin/*" element={<Suspense fallback={<p className="p-6" role="status">A carregar...</p>}><AdminPortal /></Suspense>} />
         <Route path="/music/*" element={<Suspense fallback={<p className="p-6" role="status">A carregar...</p>}><MusicPortal /></Suspense>} />
         <Route path="/tools" element={<Suspense fallback={<p className="p-6" role="status">A carregar...</p>}><ToolsPortal /></Suspense>} />
+        <Route path="/lessons" element={<Suspense fallback={<p className="p-6" role="status">A carregar...</p>}><TeoriaPortal /></Suspense>} />
         <Route path="/band" element={<Navigate to="/music" replace />} />
         <Route path="/band/*" element={<Navigate to="/music" replace />} />
         <Route path="*" element={<NotFound />} />

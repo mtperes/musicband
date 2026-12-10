@@ -1,6 +1,6 @@
 import { lazy, Suspense, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Gauge, Music2, Settings } from 'lucide-react';
+import { BookOpen, Gauge, Music2, Settings } from 'lucide-react';
 import MusicLibrary from './MusicLibrary';
 import AdminMembers from './AdminMembers';
 import SiteCMS from './SiteCMS';
@@ -9,11 +9,13 @@ import { useWorkspaceAuth } from '../hooks/useWorkspaceAuth';
 import './WorkspacePortals.css';
 
 const MusicTools = lazy(() => import('./MusicTools'));
+const Teoria = lazy(() => import('./Teoria'));
 
 const workspaceLinks = [
   { to: '/admin', label: 'Admin', title: 'Administração', activePath: 'Admin', accent: '#38bdf8', Icon: Settings },
   { to: '/music', label: 'Música', title: 'Música', activePath: 'Música', accent: '#65a30d', Icon: Music2 },
   { to: '/tools', label: 'Ferramentas', title: 'Ferramentas', activePath: 'Ferramentas', accent: '#f26b4f', Icon: Gauge },
+  { to: '/lessons', label: 'Teoria', title: 'Teoria Musical', activePath: 'Teoria', accent: '#fb923c', Icon: BookOpen },
 ] as const;
 
 function WorkspaceLayout({
@@ -114,6 +116,18 @@ export function ToolsPortal() {
       <WorkspaceLayout activePath="Ferramentas">
         <WorkspaceGuard>
           <Suspense fallback={<p role="status">A carregar instrumentos...</p>}><MusicTools /></Suspense>
+        </WorkspaceGuard>
+      </WorkspaceLayout>
+    </WorkspaceAuthProvider>
+  );
+}
+
+export function TeoriaPortal() {
+  return (
+    <WorkspaceAuthProvider>
+      <WorkspaceLayout activePath="Teoria">
+        <WorkspaceGuard>
+          <Suspense fallback={<p role="status">A carregar lições...</p>}><Teoria /></Suspense>
         </WorkspaceGuard>
       </WorkspaceLayout>
     </WorkspaceAuthProvider>

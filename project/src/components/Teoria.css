@@ -1,0 +1,263 @@
+.teoria {
+  --teoria-accent: #fb923c;
+  --teoria-ink: #182628;
+  max-width: 46rem;
+  margin: 0 auto;
+  color: var(--teoria-ink);
+  font-family: "Rubik", sans-serif;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.workspace .teoria p { margin: 0 0 1rem; font-size: 1rem; text-indent: 1.5em; }
+.workspace .teoria li { display: list-item; width: auto; font-size: 1rem; }
+.teoria strong { font-weight: 600; }
+
+.teoria :is(h1, h2, h3, h4) { font-family: "League Spartan", sans-serif; }
+
+.teoria-cover {
+  border-left: 4px solid var(--teoria-accent);
+  background: #fff7ed;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 2.5rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.workspace .teoria :is(.teoria-cover p, .teoria-questions p, .teoria-footer p) { text-indent: 0; }
+
+.teoria-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: "Rubik", sans-serif;
+  font-size: 0.8rem !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c2410c;
+  margin-bottom: 0.25rem !important;
+}
+
+.teoria-cover h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.15; margin: 0; }
+.workspace .teoria .teoria-author { font-style: italic; margin-bottom: 0.75rem; }
+.workspace .teoria .teoria-credit { font-size: 0.875rem; color: #52625f; }
+
+.teoria-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-family: "Rubik", sans-serif;
+  font-size: 0.875rem;
+}
+
+.workspace .teoria-toc button {
+  position: relative;
+  border: 0;
+  padding: 0.35rem 0;
+  background: none;
+  color: #182628;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.workspace .teoria-toc button::after,
+.teoria-pager-label::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--teoria-accent);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 180ms ease;
+}
+
+.workspace .teoria-toc button:hover::after,
+.workspace .teoria-toc button:focus-visible::after,
+.workspace .teoria-toc button[aria-current='page']::after,
+.workspace .teoria-pager button:hover .teoria-pager-label::after,
+.workspace .teoria-pager button:focus-visible .teoria-pager-label::after { transform: scaleX(1); }
+
+.workspace .teoria-toc button[aria-current='page'] { font-weight: 600; }
+
+.teoria-lesson { scroll-margin-top: 1rem; margin: 3rem 0 3.5rem; }
+
+.workspace .teoria .teoria-lesson-title {
+  margin: 2.5rem 0 0.5rem;
+  color: var(--teoria-accent);
+  background: none;
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.teoria-chapter {
+  text-align: center;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  font-size: 1.25rem;
+  margin: 2rem 0 0.25rem;
+}
+
+.teoria-chapter span { display: block; letter-spacing: 0.2em; font-size: 1rem; margin-bottom: 0.5rem; }
+
+.teoria-subtitle { font-size: 1.1rem; font-weight: 700; margin: 1.5rem 0 1rem; }
+.teoria-chapter + .teoria-subtitle { text-align: center; text-transform: uppercase; font-weight: 400; font-size: 0.95rem; }
+
+.teoria-figure { margin: 1.25rem 0 1.75rem; }
+.teoria-center { display: flex; justify-content: center; }
+.teoria-figure figcaption { font-size: 0.95rem; margin-bottom: 0.25rem; }
+.teoria-figure figcaption span { color: #52625f; }
+
+.teoria-scroll { overflow-x: auto; }
+.teoria-staff svg { display: block; max-width: none; }
+.teoria-staff { min-width: 0; }
+
+.teoria-pauta,
+.teoria-scale { width: 100%; max-width: 30rem; height: auto; }
+.teoria-figure-text { font-family: "Rubik", sans-serif; font-size: 15px; fill: var(--teoria-ink); }
+.teoria-figure-small { font-size: 13px; }
+
+.teoria-clefs { display: grid; gap: 0.25rem; margin: 0 0 1rem 1.5em; }
+.teoria-clefs > div { display: flex; align-items: center; gap: 1rem; }
+.teoria-clefs dt { width: 8rem; }
+.teoria-clefs dd { margin: 0; }
+.teoria-clef-glyph svg { display: block; height: 60px; width: auto; }
+
+.teoria-questions {
+  border: 1px solid #fed7aa;
+  border-top: 4px solid var(--teoria-accent);
+  border-radius: 0.5rem;
+  background: #fffbf5;
+  padding: 1rem 1.25rem;
+  margin-top: 2rem;
+}
+
+.teoria-questions h4 {
+  text-align: center;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 1rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.teoria-questions ol { padding-left: 1.75rem; list-style: decimal; }
+.teoria-questions li { margin-bottom: 0.25rem; }
+.teoria-exercise { margin-bottom: 1.5rem !important; }
+.teoria-exercise p { margin-bottom: 0.25rem; }
+
+.workspace .teoria .teoria-end {
+  text-align: center;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c2410c;
+  margin: 1rem 0 0;
+}
+
+.workspace .teoria .teoria-footer p { font-size: 0.85rem; }
+
+.teoria-figure-glyph svg { display: block; }
+
+.teoria-values,
+.teoria-division { border-collapse: collapse; font-size: 0.9rem; }
+.teoria-values th,
+.teoria-values td,
+.teoria-division th,
+.teoria-division td { border-bottom: 1px solid #e5e7eb; padding: 0 0.75rem; text-align: center; vertical-align: middle; }
+.teoria-values thead th,
+.teoria-division thead th { font-weight: 500; color: #52625f; padding: 0.4rem 0.5rem; }
+.teoria-values tbody th { text-align: left; font-weight: 500; }
+.teoria-division tbody th { display: flex; align-items: center; gap: 0.25rem; white-space: nowrap; font-weight: 500; }
+.teoria-count { font-weight: 600; }
+
+.teoria-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.teoria-pair > div { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.teoria-glyph { font-family: "Segoe UI Symbol", "Noto Music", serif; }
+.teoria-plain { margin: 0 0 1rem 1.5em; }
+.teoria-plain td { padding: 0 0.75rem 0 0; vertical-align: middle; }
+.teoria-tree { display: grid !important; justify-items: center; gap: 0.15rem !important; }
+.teoria-tree > span { font-size: 0.8rem; color: #52625f; }
+.teoria-fraction { display: inline-grid; justify-items: center; line-height: 1.05; vertical-align: middle; margin: 0 0.3rem; }
+.teoria-fraction > span:first-child { border-bottom: 1px solid currentColor; padding: 0 0.2rem; }
+.workspace .teoria .teoria-modern { display: grid; gap: 0.5rem; margin: 0 0 1rem 1.5em; padding: 0; list-style: none; }
+.workspace .teoria .teoria-modern li { display: flex; align-items: center; gap: 0.5rem; }
+.teoria-meters td { text-align: left; }
+.teoria-meter-row { display: flex; align-items: center; }
+.teoria-center-text { text-align: center; text-transform: uppercase; letter-spacing: 0.06em; }
+.teoria-conducting { width: 100%; max-width: 36rem; height: auto; }
+.teoria-scan { display: block; width: 100%; height: auto; margin: 0.5rem 0; }
+.workspace .teoria .teoria-sublist { list-style: lower-alpha; padding-left: 1.5rem; }
+.workspace .teoria .teoria-intervals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0; margin: 0.25rem 0; text-indent: 0; font-size: 0.9rem; }
+.teoria-interval-item { display: inline-flex; align-items: baseline; }
+.teoria-interval-note { font-weight: 600; }
+.teoria-interval-step { margin: 0 0.4rem; padding: 0 0.35rem; border-bottom: 1px solid #9ca3af; font-size: 0.75rem; color: #52625f; }
+.teoria-interval-step.is-half { border-bottom-color: var(--teoria-accent); color: #c2410c; }
+.teoria-degrees { margin-left: 3em; }
+.workspace .teoria .teoria-plain-list { margin: 0 0 1rem 3em; padding: 0; list-style: none; }
+.teoria-accent { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 2rem; margin-bottom: 1rem; }
+.teoria-labeled { display: grid !important; justify-items: start; gap: 0.15rem !important; }
+.teoria-labeled > span { font-size: 0.85rem; color: #52625f; }
+.teoria-notation-execution { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 1rem; margin: 0.5rem 0 1.5rem; font-size: 0.8rem; letter-spacing: 0.15em; color: #52625f; overflow-x: auto; }
+.teoria-brace th { padding-right: 1rem; border-right: 1px solid #9ca3af; font-weight: 500; text-align: left; vertical-align: middle; }
+.teoria-brace td { padding-left: 1rem; }
+.teoria-naturals th { padding-right: 0.75rem; font-weight: 600; vertical-align: top; white-space: nowrap; }
+.teoria-symbol-table td:first-child { font-size: 1.3rem; text-align: center; }
+.teoria-intervals-table td { text-align: left; }
+.teoria-stack-left { display: grid; gap: 0.25rem; }
+.teoria-key-grid { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-bottom: 1.5rem; }
+.teoria-scale-row { display: flex; align-items: center; gap: 1rem; }
+.teoria-scale-row > span { font-size: 0.9rem; white-space: nowrap; }
+.teoria-scale-list td:first-child { width: 3.5rem; }
+.workspace .teoria .teoria-accent .teoria-plain-list { margin: 0 0 0 1.5em; }
+.teoria-pair figcaption { width: 100%; }
+.teoria-stack { display: grid; gap: 0.25rem; justify-items: center; }
+
+.teoria-ancient-row { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.teoria-ancient-row > div { display: grid; justify-items: center; font-size: 0.9rem; }
+.teoria-ancient { width: 150px; height: auto; }
+
+.teoria-equivalences { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.5rem; }
+.teoria-equivalence { display: inline-flex; align-items: center; gap: 0.35rem; font-style: italic; }
+.teoria-equivalence strong { font-style: normal; font-size: 1.2rem; }
+.teoria-model { position: relative; border-bottom: 1px solid #fdba74; padding-bottom: 1rem; }
+.teoria-model small { position: absolute; bottom: 0; left: 0; color: #52625f; font-size: 0.75rem; }
+
+.workspace .teoria .teoria-note,
+.teoria-note-inline { font-size: 0.8rem; color: #6b7280; font-style: italic; text-indent: 0; }
+
+.teoria-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 2rem;
+}
+
+.workspace .teoria-pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 48%;
+  border: 0;
+  padding: 0.5rem 0;
+  background: none;
+  color: #182628;
+  text-align: left;
+}
+
+.teoria-pager svg { color: var(--teoria-accent); flex-shrink: 0; transition: transform 180ms ease; }
+.workspace .teoria-pager button:hover svg { transform: translateX(-3px); }
+.workspace .teoria-pager .teoria-pager-next:hover svg { transform: translateX(3px); }
+.teoria-pager-label { position: relative; display: inline-block; padding-bottom: 2px; font-weight: 500; }
+.workspace .teoria-pager .teoria-pager-next { margin-left: auto; text-align: right; }
+.teoria-pager small { display: block; color: #52625f; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+.teoria-footer {
+  border-top: 1px solid #d6dfdc;
+  padding-top: 1rem;
+  font-size: 0.85rem;
+  color: #52625f;
+}

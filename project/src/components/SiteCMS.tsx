@@ -98,7 +98,7 @@ function SiteEditor({ bandId }: { bandId: string }) {
   async function save(publish: boolean) {
     setBusy(true); setError(''); setNotice('');
     try {
-      const record = await saveSiteContent(bandId, content, revision, publish, recipients);
+      const record = await saveSiteContent(bandId, content, revision, publish, recipients === persistedRecipients.current ? null : recipients);
       persisted.current = record.draft; setContent(record.draft); setRevision(record.revision); setPublishedAt(record.published_at); setDirty(false);
       persistedRecipients.current = (record.contact_usernames ?? []).join(', '); setRecipients(persistedRecipients.current);
       setNotice(publish ? 'Site publicado.' : 'Rascunho guardado.');

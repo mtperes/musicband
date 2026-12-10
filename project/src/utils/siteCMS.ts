@@ -45,11 +45,11 @@ export async function draftAssetUrls(content: SiteContent): Promise<Record<strin
   return urls;
 }
 
-export async function saveSiteContent(bandId: string, content: SiteContent, revision: number, publish: boolean, recipients = ''): Promise<SiteRecord> {
+export async function saveSiteContent(bandId: string, content: SiteContent, revision: number, publish: boolean, recipients: string | null = ''): Promise<SiteRecord> {
   const client = supabase;
   if (!client) throw new Error('Supabase indisponível.');
   validateSiteContent(content);
-  const usernames = recipientUsernames(recipients);
+  const usernames = recipients === null ? null : recipientUsernames(recipients);
   let saving = content.videos ? { ...content, videos: { ...content.videos, links: content.videos.links.map(link => `https://www.youtube.com/watch?v=${youtubeVideoId(link)}`) } } : content;
   if (publish) {
     const drafts = new Set<string>();

@@ -15,9 +15,10 @@ const instrumentNames = ['Sax Alto', 'Trompete', 'Trombone', 'Sax Tenor'];
 const partLink = 'underline decoration-[#bdcfca] underline-offset-2 hover:decoration-current disabled:opacity-50';
 const stampFormat = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
 type SongDraft = { title: string; artist: string; rhythm: string; video_url: string; audio_url: string };
-type PartDraft = { tone: string; url: string; file?: File };
+type PartDraft = { key: string; name: string; partName: string; sheet?: Sheet; tone: string; url: string; file?: File };
 const emptySong: SongDraft = { title: '', artist: '', rhythm: '', video_url: '', audio_url: '' };
 const sameInstrument = (first: string, second: string) => first.trim().toLocaleLowerCase() === second.trim().toLocaleLowerCase();
+const newPart = (name = ''): PartDraft => ({ key: crypto.randomUUID(), name, partName: '', tone: '', url: '' });
 
 async function validatePdf(file: File) {
   if (!file.name.toLowerCase().endsWith('.pdf') || (file.type && file.type !== 'application/pdf') || file.size > maxSize || file.size < 5) throw new Error(`"${file.name}": escolha um PDF até 20 MB.`);
@@ -39,18 +40,19 @@ function SheetAttachment({ sheet, songs, busy, onSave }: { sheet: Sheet; songs: 
   </form>;
 }
 
-function SongForm({ initial, initialParts, uploadedPdfs, rhythms, busy, onSave, onCancel }: { initial?: SongDraft; initialParts: Record<string, PartDraft>; uploadedPdfs: string[]; rhythms: string[]; busy: boolean; onSave: (song: SongDraft, parts: Record<string, PartDraft>) => Promise<boolean>; onCancel: () => void }) {
+function SongForm({ initial, initialParts, instrumentOptions, rhythms, busy, onSave, onCancel }: { initial?: SongDraft; initialParts: PartDraft[]; instrumentOptions: string[]; rhythms: string[]; busy: boolean; onSave: (song: SongDraft, parts: PartDraft[]) => Promise<boolean>; onCancel: () => void }) {
   const [draft, setDraft] = useState(initial ?? emptySong);
   const [parts, setParts] = useState(initialParts);
   const formRef = useRef<HTMLFormElement>(null);
   const heading = initial ? 'Editar música' : 'Adicionar música';
   useEffect(() => { formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); formRef.current?.querySelector('input')?.focus({ preventScroll: true }); }, []);
-  const setPart = (name: string, change: Partial<PartDraft>) => setParts((current) => ({ ...current, [name]: { ...(current[name] ?? { tone: '', url: '' }), ...change } }));
+  const setPart = (key: string, change: Partial<PartDraft>) => setParts((current) => current.map((part) => part.key === key ? { ...part, ...change } : part));
   const text = (name: keyof SongDraft, label: string, extra: { required?: boolean; maxLength?: number; type?: string; list?: string; placeholder?: string } = {}) =>
     <label className="flex min-w-0 flex-col gap-1 text-sm">{label}<input className={`${control} w-full`} maxLength={extra.maxLength ?? 160} {...extra} value={draft[name]} onChange={(event) => setDraft({ ...draft, [name]: event.target.value })} /></label>;
   return <form ref={formRef} aria-label={heading} className="mt-4 scroll-mt-4 border-y border-[#d6dfdc] py-5" onSubmit={(event) => { event.preventDefault(); void onSave(draft, parts).then((saved) => { if (saved) onCancel(); }); }}>
     <h3 className="mb-4 font-medium">{initial ? `Editar “${initial.title}”` : 'Nova música'}</h3>
     <datalist id="song-rhythms">{rhythms.map((name) => <option key={name} value={name} />)}</datalist>
+    <datalist id="song-instruments">{instrumentOptions.map((name) => <option key={name} value={name} />)}</datalist>
     <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {text('title', 'Título', { required: true })}
       {text('artist', 'Artista')}
@@ -59,18 +61,19 @@ function SongForm({ initial, initialParts, uploadedPdfs, rhythms, busy, onSave, 
       {text('audio_url', 'Link do áudio (Spotify)', { type: 'url', maxLength: 2000, placeholder: 'https://' })}
     </fieldset>
     <fieldset disabled={busy} className="mt-5 min-w-0"><legend className="text-sm font-medium">Instrumentos — tom, PDF (até 20 MB) ou link</legend>
-      <div className="mt-2 divide-y divide-[#e3eae8]">{instrumentNames.map((name) => {
-        const part = parts[name] ?? { tone: '', url: '' };
-        const uploaded = uploadedPdfs.some((item) => sameInstrument(item, name));
-        return <div key={name} className="grid grid-cols-[minmax(0,1fr)_3.5rem_2.75rem] items-center gap-2 py-2 sm:grid-cols-[8rem_3.5rem_2.75rem_minmax(0,1fr)]">
-          <span className="text-sm font-medium">{name}</span>
-          <input className={`${control} w-full px-1 text-center`} aria-label={`Tom ${name}`} title="Tom (2 caracteres)" placeholder="Tom" maxLength={2} value={part.tone} onChange={(event) => setPart(name, { tone: event.target.value })} />
-          {uploaded ? <span className="inline-flex size-11 items-center justify-center text-[#39736b]" title={`PDF de ${name} já carregado`}><FileMusic size={20} /><span className="sr-only">PDF de {name} já carregado</span></span>
-            : <label className="inline-flex size-11 cursor-pointer items-center justify-center text-[#52625f] hover:text-[#182628] has-[:disabled]:opacity-50" title={part.file ? `PDF: ${part.file.name}` : `Carregar PDF de ${name}`}>{part.file ? <Check size={20} className="text-[#39736b]" /> : <Upload size={20} />}<input className="sr-only" type="file" accept="application/pdf,.pdf" aria-label={`Carregar PDF de ${name}`} onChange={(event) => setPart(name, { file: event.target.files?.[0] })} /></label>}
-          <input className={`${control} col-span-3 w-full sm:col-span-1`} type="url" maxLength={2000} aria-label={`Link do PDF de ${name}`} placeholder="Link do PDF (Google Drive)" value={part.url} onChange={(event) => setPart(name, { url: event.target.value })} />
+      <div className="mt-2 divide-y divide-[#e3eae8]">{parts.map((part, index) => {
+        const name = part.name.trim() || `instrumento ${index + 1}`;
+        return <div key={part.key} className="grid grid-cols-[minmax(0,1fr)_3.5rem_2.75rem_2.75rem] items-center gap-2 py-2 sm:grid-cols-[10rem_3.5rem_2.75rem_minmax(0,1fr)_2.75rem]">
+          <input className={`${control} w-full font-medium`} aria-label={`Nome do instrumento ${index + 1}`} placeholder="Instrumento" list="song-instruments" maxLength={100} value={part.name} onChange={(event) => setPart(part.key, { name: event.target.value })} />
+          <input className={`${control} w-full px-1 text-center`} aria-label={`Tom ${name}`} title="Tom (2 caracteres)" placeholder="Tom" maxLength={2} value={part.tone} onChange={(event) => setPart(part.key, { tone: event.target.value })} />
+          {part.sheet ? <span className="inline-flex size-11 items-center justify-center text-[#39736b]" title={`PDF de ${name} já carregado`}><FileMusic size={20} /><span className="sr-only">PDF de {name} já carregado</span></span>
+            : <label className="inline-flex size-11 cursor-pointer items-center justify-center text-[#52625f] hover:text-[#182628] has-[:disabled]:opacity-50" title={part.file ? `PDF: ${part.file.name}` : `Carregar PDF de ${name}`}>{part.file ? <Check size={20} className="text-[#39736b]" /> : <Upload size={20} />}<input className="sr-only" type="file" accept="application/pdf,.pdf" aria-label={`Carregar PDF de ${name}`} onChange={(event) => setPart(part.key, { file: event.target.files?.[0] })} /></label>}
+          <button type="button" className="inline-flex size-11 items-center justify-center text-[#52625f] hover:text-red-700 disabled:opacity-40 sm:order-last" style={{ background: 'none' }} disabled={Boolean(part.sheet)} title={part.sheet ? 'Este instrumento tem um PDF carregado; remova-o no separador PDFs' : `Remover ${name}`} aria-label={`Remover ${name}`} onClick={() => setParts((current) => current.filter((item) => item.key !== part.key))}><Trash2 size={18} /></button>
+          <input className={`${control} col-span-4 w-full sm:col-span-1`} type="url" maxLength={2000} aria-label={`Link do PDF de ${name}`} placeholder="Link do PDF (Google Drive)" value={part.url} onChange={(event) => setPart(part.key, { url: event.target.value })} />
           {part.file && <p className="col-span-full truncate text-xs text-[#52625f]">PDF selecionado: {part.file.name}</p>}
         </div>;
       })}</div>
+      <button type="button" className={`${command} mt-2`} onClick={() => setParts((current) => [...current, newPart()])}><Plus size={18} /> Adicionar instrumento</button>
     </fieldset>
     <div className="mt-5 flex flex-wrap gap-2"><button type="submit" className={`${command} font-medium`} disabled={busy || !draft.title.trim()}><Check size={18} />{busy ? 'A guardar...' : 'Guardar música'}</button><button type="button" className={command} disabled={busy} onClick={onCancel}><X size={18} /> Cancelar</button></div>
   </form>;
@@ -79,6 +82,7 @@ function SongForm({ initial, initialParts, uploadedPdfs, rhythms, busy, onSave, 
 export default function MusicLibrary() {
   const { session, memberships: allMemberships } = useWorkspaceAuth();
   const memberships = allMemberships.filter((member) => member.roles.some((role) => ['owner', 'admin', 'musician', 'viewer'].includes(role)));
+  const isAdmin = allMemberships.some((member) => member.roles.some((role) => ['owner', 'admin'].includes(role)));
   const [loading, setLoading] = useState(false);
   const [bandId, setBandId] = useState(memberships[0]?.band_id ?? '');
   const [sheets, setSheets] = useState<Sheet[]>([]);
@@ -106,6 +110,16 @@ export default function MusicLibrary() {
   const visibleSheets = sheets.filter((sheet) => `${sheet.title} ${sheet.instrument} ${sheet.file_name}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   const rhythms = [...new Set(songs.map((song) => song.rhythm.trim()).filter(Boolean))].sort((first, second) => first.localeCompare(second, 'pt'));
   const visibleSongs = songs.filter((song) => `${song.rhythm} ${song.title} ${song.artist} ${song.updated_by_name ?? ''}`.toLocaleLowerCase().includes(songQuery.toLocaleLowerCase()));
+  const instrumentOptions = [...instrumentNames, ...[...songs.flatMap((song) => song.song_parts.map((part) => part.instrument)), ...sheets.map((sheet) => sheet.instrument.trim())].filter((name, index, all) => name && !instrumentNames.some((known) => sameInstrument(known, name)) && all.findIndex((other) => sameInstrument(other, name)) === index).sort((first, second) => first.localeCompare(second, 'pt'))];
+  const songParts = (song: Song): PartDraft[] => {
+    const songSheets = sheets.filter((sheet) => sheet.song_id === song.id);
+    const names = [...song.song_parts.map((part) => part.instrument), ...songSheets.map((sheet) => sheet.instrument.trim())].filter((name, index, all) => all.findIndex((other) => sameInstrument(other, name)) === index);
+    if (!names.length) return instrumentNames.map((name) => newPart(name));
+    return names.map((name) => {
+      const part = song.song_parts.find((item) => sameInstrument(item.instrument, name));
+      return { ...newPart(name), partName: part?.instrument ?? '', sheet: songSheets.find((sheet) => sameInstrument(sheet.instrument, name)), tone: part?.tone ?? '', url: part?.url ?? '' };
+    });
+  };
 
   useEffect(() => { if (viewer) viewerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [viewer]);
 
@@ -149,15 +163,18 @@ export default function MusicLibrary() {
     }
   }
 
-  async function saveSong(values: SongDraft, partDrafts: Record<string, PartDraft>) {
+  async function saveSong(values: SongDraft, partDrafts: PartDraft[]) {
     if (!supabase || !session || !canEdit || busy || !songEditor) return false;
     const editing = songEditor === 'new' ? null : songEditor;
     setBusy(true);
     setError('');
     try {
       const song = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()])) as SongDraft;
-      const parts = instrumentNames.map((instrument) => ({ instrument, tone: partDrafts[instrument]?.tone.trim() ?? '', url: partDrafts[instrument]?.url.trim() ?? '', file: partDrafts[instrument]?.file }));
+      const parts = partDrafts.map((part) => ({ ...part, instrument: part.name.trim(), tone: part.tone.trim(), url: part.url.trim() }))
+        .filter((part) => part.instrument || part.tone || part.url || part.file || part.sheet || part.partName);
       if (!song.title) throw new Error('Indique o título da música.');
+      if (parts.some((part) => !part.instrument)) throw new Error('Indique o nome de todos os instrumentos.');
+      if (parts.some((part, index) => parts.findIndex((other) => sameInstrument(other.instrument, part.instrument)) !== index)) throw new Error('Há instrumentos repetidos.');
       if ([song.video_url, song.audio_url, ...parts.map((part) => part.url)].some((url) => url && !/^https:\/\//i.test(url))) throw new Error('Os links devem começar por https://.');
       for (const part of parts) if (part.file) await validatePdf(part.file);
       const sortOrder = songs.reduce((highest, item) => Math.max(highest, item.sort_order ?? 0), 0) + 1;
@@ -167,15 +184,20 @@ export default function MusicLibrary() {
       if (saveError) throw new Error(saveError.code === '23505' ? 'Já existe uma música com este título.' : saveError.code === 'PGRST116' ? 'Música indisponível ou sem permissão para editar.' : saveError.message);
       const savedId = (data as { id: string }).id;
       const kept = parts.filter((part) => part.tone || part.url).map(({ instrument, tone, url }) => ({ song_id: savedId, instrument, tone, url }));
-      const cleared = parts.filter((part) => !part.tone && !part.url).map((part) => part.instrument);
+      const cleared = editing ? editing.song_parts.map((part) => part.instrument).filter((name) => !kept.some((part) => part.instrument === name)) : [];
       const failed: string[] = [];
       if (kept.length) {
         const { error: partError } = await supabase.from('song_parts').upsert(kept, { onConflict: 'song_id,instrument' });
         if (partError) failed.push(`tons/links: ${partError.message}`);
       }
-      if (editing && cleared.length) {
+      if (cleared.length && !failed.length) {
         const { error: clearError } = await supabase.from('song_parts').delete().eq('song_id', savedId).in('instrument', cleared);
         if (clearError) failed.push(`limpar tons/links: ${clearError.message}`);
+      }
+      for (const part of parts) {
+        if (!part.sheet || part.sheet.instrument === part.instrument) continue;
+        const { error: renameError } = await supabase.from('music_sheets').update({ instrument: part.instrument }).eq('id', part.sheet.id).eq('band_id', bandId);
+        if (renameError) failed.push(`renomear PDF de ${part.sheet.instrument}: ${renameError.message}`);
       }
       for (const part of parts) {
         if (!part.file) continue;
@@ -262,7 +284,7 @@ export default function MusicLibrary() {
         : loading ? <p role="status" className="mt-8">A carregar...</p>
         : !memberships.length ? <p role="status" className="mt-8">A sua conta ainda não tem acesso a uma banda. Contacte o administrador.</p>
         : <>
-          <label className="mt-6 flex max-w-sm flex-col gap-1 text-sm">Banda<select className={control} value={bandId} disabled={busy} onChange={(event) => setBandId(event.target.value)}>{memberships.map((item) => <option key={item.band_id} value={item.band_id}>{item.bands?.name ?? item.band_id}</option>)}</select></label>
+          {isAdmin && <label className="mt-6 flex max-w-sm flex-col gap-1 text-sm">Banda<select className={control} value={bandId} disabled={busy} onChange={(event) => setBandId(event.target.value)}>{memberships.map((item) => <option key={item.band_id} value={item.band_id}>{item.bands?.name ?? item.band_id}</option>)}</select></label>}
           {!canRead ? <p role="status" className="mt-8">Não tem permissão para aceder às partituras desta banda.</p> : <>
             <div aria-label="Biblioteca musical" className="mt-6 flex flex-wrap gap-1 border-b border-[#bdcfca] pb-2">
               {([{ id: 'setlists', label: 'Setlists' }, { id: 'repertoire', label: 'Repertório' }, { id: 'sheets', label: 'PDFs' }] as const).map((view) => <button key={view.id} type="button" aria-pressed={musicView === view.id} aria-controls={`music-${view.id}`} className={`${command} ${musicView === view.id ? 'bg-[#dcece7] font-semibold' : ''}`} onClick={() => setMusicView(view.id)}>{view.label}</button>)}
@@ -270,7 +292,7 @@ export default function MusicLibrary() {
             <div id="music-setlists" hidden={musicView !== 'setlists'}><Setlists key={`${bandId}-${canEdit}`} bandId={bandId} songs={songs} sheets={sheets} songsLoading={songsLoading} canEdit={canEdit} /></div>
             <div id="music-repertoire" hidden={musicView !== 'repertoire'}>
             <div className="mt-8 flex flex-wrap items-center justify-between gap-4"><h2 className="text-lg font-medium">Repertório <span className="text-sm text-[#52625f]">({songs.length})</span></h2><div className="flex w-full flex-wrap gap-2 sm:w-auto">{canEdit && !songEditor && <button type="button" className={command} disabled={busy || songsLoading} onClick={() => setSongEditor('new')}><Plus size={18} /> Adicionar música</button>}<label className="relative w-full sm:w-72"><Search className="absolute left-3 top-3 text-[#52625f]" size={18} /><input type="search" aria-label="Pesquisar repertório" placeholder="Pesquisar repertório" className={`${control} w-full pl-10`} value={songQuery} onChange={(event) => setSongQuery(event.target.value)} /></label></div></div>
-            {canEdit && songEditor && <SongForm key={songEditor === 'new' ? 'new' : songEditor.id} initial={songEditor === 'new' ? undefined : { title: songEditor.title, artist: songEditor.artist, rhythm: songEditor.rhythm, video_url: songEditor.video_url, audio_url: songEditor.audio_url }} initialParts={songEditor === 'new' ? {} : Object.fromEntries(songEditor.song_parts.map((part) => [instrumentNames.find((name) => sameInstrument(name, part.instrument)) ?? part.instrument, { tone: part.tone ?? '', url: part.url }]))} uploadedPdfs={songEditor === 'new' ? [] : sheets.filter((sheet) => sheet.song_id === songEditor.id).map((sheet) => sheet.instrument)} rhythms={rhythms} busy={busy} onSave={saveSong} onCancel={() => setSongEditor(null)} />}
+            {canEdit && songEditor && <SongForm key={songEditor === 'new' ? 'new' : songEditor.id} initial={songEditor === 'new' ? undefined : { title: songEditor.title, artist: songEditor.artist, rhythm: songEditor.rhythm, video_url: songEditor.video_url, audio_url: songEditor.audio_url }} initialParts={songEditor === 'new' ? instrumentNames.map((name) => newPart(name)) : songParts(songEditor)} instrumentOptions={instrumentOptions} rhythms={rhythms} busy={busy} onSave={saveSong} onCancel={() => setSongEditor(null)} />}
             <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[48rem] text-left text-sm"><thead><tr className="border-b border-[#bdcfca] text-[#52625f]">{canEdit && <th className="w-8 py-2"><span className="sr-only">Editar</span></th>}<th className="py-2 pr-3">Música</th><th className="py-2 pr-3">Ritmo</th><th className="py-2 pr-3">Partituras</th><th className="py-2 pr-3">Ouvir</th><th className="py-2">Carregado por</th></tr></thead><tbody>{visibleSongs.map((song) => {
               const songSheets = sheets.filter((sheet) => sheet.song_id === song.id);
               const names = [...new Set([...instrumentNames, ...[...songSheets.map((sheet) => sheet.instrument.trim()), ...song.song_parts.map((part) => part.instrument)].filter((name) => !instrumentNames.some((known) => sameInstrument(known, name)))])];
@@ -281,7 +303,7 @@ export default function MusicLibrary() {
             <div id="music-sheets" hidden={musicView !== 'sheets'}>
             {canEdit && <form onSubmit={(event) => void upload(event)} className="mt-8 border-y border-[#d6dfdc] py-6">
               <h2 className="mb-4 text-lg font-medium">Adicionar partitura</h2>
-              <datalist id="music-instruments">{['Sax Alto', 'Trompete', 'Trombone', 'Sax Tenor'].map((name) => <option key={name} value={name} />)}</datalist>
+              <datalist id="music-instruments">{instrumentOptions.map((name) => <option key={name} value={name} />)}</datalist>
               <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <label className="flex min-w-0 flex-col gap-1 text-sm">Música<select className={`${control} w-full min-w-0`} value={songId} onChange={(event) => { setSongId(event.target.value); if (!title.trim()) setTitle(songs.find((song) => song.id === event.target.value)?.title ?? ''); }}><option value="">Sem associação</option>{songs.map((song) => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label>
                 <label className="flex min-w-0 flex-col gap-1 text-sm">Título<input className={control} value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={160} /></label>

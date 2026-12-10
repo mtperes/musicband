@@ -13,7 +13,7 @@ export function WorkspaceAuthProvider({ children }: { children: ReactNode }) {
   const [membershipState, setMembershipState] = useState<{ userId: string; rows: Membership[]; error: string } | null>(null);
   const [authError, setAuthError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [identity, setIdentity] = useState<{ userId: string; username: string } | null>(null);
+  const [identity, setIdentity] = useState<{ userId: string; username: string; name: string } | null>(null);
   const [identityRevision, setIdentityRevision] = useState(0);
   const userId = session?.user.id;
 
@@ -51,8 +51,8 @@ export function WorkspaceAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !userId) return;
     let active = true;
-    void supabase.rpc('current_workspace_username').then(({ data, error }) => {
-      if (active && !error && typeof data === 'string' && data) setIdentity({ userId, username: data });
+    void supabase.from('member_profiles').select('username,name').eq('user_id', userId).order('band_id').limit(1).maybeSingle().then(({ data, error }) => {
+      if (active) setIdentity({ userId, username: !error ? data?.username ?? '' : '', name: !error ? data?.name ?? '' : '' });
     });
     return () => { active = false; };
   }, [userId, revision, identityRevision]);
@@ -62,6 +62,7 @@ export function WorkspaceAuthProvider({ children }: { children: ReactNode }) {
     <WorkspaceAuthContext.Provider value={{
       session,
       username: (identity?.userId === userId ? identity?.username : '') || workspaceUsername(session?.user.email ?? ''),
+      displayName: identity?.userId === userId ? identity?.name ?? '' : '',
       memberships: current?.rows.filter((member) => member.active === true) ?? [],
       loading: sessionLoading || Boolean(userId && !current),
       error: authError || current?.error || '',
@@ -74,7 +75,7 @@ export function WorkspaceAuthProvider({ children }: { children: ReactNode }) {
 }
 
 export function WorkspaceAccount() {
-  const { session, username, memberships } = useWorkspaceAuth();
+  const { session, username, displayName, memberships } = useWorkspaceAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function signOut() {
@@ -94,7 +95,7 @@ export function WorkspaceAccount() {
   ].filter(({ role }) => memberships.some((member) => member.roles.includes(role)));
   return <div className="workspace-account min-w-0 flex-wrap">
     <div className="workspace-account-details">
-      <span className="max-w-60 break-all text-sm text-[#52625f]">{username}</span>
+      <span className="max-w-60 break-all text-sm text-[#52625f]">{displayName || username}</span>
       {roleLabels.length > 0 && <div className="workspace-account-roles" aria-label="Funções na banda">
         {roleLabels.map(({ role, label, Icon }) => <span key={role} className="workspace-role-label" title={label}>
           <Icon size={12} aria-hidden="true" />{label}

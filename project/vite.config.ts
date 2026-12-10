@@ -56,7 +56,9 @@ export default defineConfig(({ mode }) => {
   },
   plugins: [react(), tailwindcss(), calendarProxyPlugin(), contactPlugin, viteStaticCopy({ targets: ['cmaps', 'standard_fonts', 'wasm'].map((directory) => ({ src: normalizePath(join(pdfjsDirectory, directory, '*')), dest: `pdfjs/${directory}` })) })],
   server: {
-    port: 5173,
+    // Must match AUTH_ALLOWED_ORIGINS on the workspace-members Edge Function.
+    port: 5181,
+    strictPort: true,
   },
   }
 })
